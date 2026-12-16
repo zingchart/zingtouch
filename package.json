@@ -1,6 +1,6 @@
 {
   "name": "zingtouch",
-  "version": "2.0.0",
+  "version": "2.0.1",
   "description": "A modern JavaScript touch gesture library",
   "main": "index.js",
   "directories": {
@@ -10,7 +10,7 @@
     "build": "npm run build:dev && npm run build:prod",
     "build:dev": "node_modules/webpack/bin/webpack.js --mode=development",
     "build:prod": "node_modules/webpack/bin/webpack.js --mode=production",
-    "docs": "esdoc -c esdoc.json",
+    "docs": "jsdoc -c jsdoc.json && mkdir -p docs/assets && cp -R assets/. docs/assets/",
     "test": "karma start karma.conf.js --mode=production"
   },
   "author": "ZingChart",
@@ -20,26 +20,30 @@
   },
   "license": "MIT",
   "devDependencies": {
-    "@babel/core": "^7.0.0",
-    "@babel/preset-env": "^7.0.0",
-    "babel-loader": "^8.0.0",
+    "@babel/core": "^8.1.8",
+    "@babel/preset-env": "^8.1.5",
+    "babel-loader": "^10.1.1",
     "chai": "^4.1.2",
-    "esdoc": "^1.0.4",
-    "esdoc-standard-plugin": "^1.0.0",
-    "eslint": "^5.4.0",
+    "eslint": "^8.57.1",
     "eslint-config-google": "^0.9.1",
+    "jsdoc": "^4.0.5",
     "karma": "^6.4.2",
     "karma-chai": "^0.1.0",
     "karma-chrome-launcher": "^3.2.0",
     "karma-mocha": "^2.0.1",
     "karma-sourcemap-loader": "^0.4.0",
-    "karma-webpack": "^5.0.0",
-    "mocha": "^10.2.0",
-    "puppeteer": "^1.20.0",
+    "karma-webpack": "^5.0.1",
+    "mocha": "^12.0.3",
+    "puppeteer": "^26.2.0",
     "webpack": "^5.89.0",
     "webpack-cli": "^5.1.4"
   },
   "dependencies": {
     "docs": "^0.3.2-canary.0"
+  },
+  "overrides": {
+    "glob": "^15.0.5",
+    "minimatch": "^11.0.13",
+    "rimraf": "^6.1.5"
   }
 }
