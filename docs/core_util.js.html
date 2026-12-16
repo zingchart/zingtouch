@@ -1,0 +1,269 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <title>JSDoc: Source: core/util.js</title>
+
+    <script src="scripts/prettify/prettify.js"> </script>
+    <script src="scripts/prettify/lang-css.js"> </script>
+    <!--[if lt IE 9]>
+      <script src="//html5shiv.googlecode.com/svn/trunk/html5.js"></script>
+    <![endif]-->
+    <link type="text/css" rel="stylesheet" href="styles/prettify-tomorrow.css">
+    <link type="text/css" rel="stylesheet" href="styles/jsdoc-default.css">
+</head>
+
+<body>
+
+<div id="main">
+
+    <h1 class="page-title">Source: core/util.js</h1>
+
+    
+
+
+
+    
+    <section>
+        <article>
+            <pre class="prettyprint source linenums"><code>/**
+ * @file util.js
+ * Various accessor and mutator functions to handle state and validation.
+ */
+
+/**
+ *  Contains generic helper functions
+ * @type {Object}
+ * @namespace util
+ */
+let util = {
+
+  /**
+   * Normalizes window events to be either of type start, move, or end.
+   * @param {String} type - The event type emitted by the browser
+   * @return {null|String} - The normalized event, or null if it is an
+   * event not predetermined.
+   */
+  normalizeEvent: Object.freeze({
+      mousedown:   'start',
+      touchstart:  'start',
+      pointerdown: 'start',
+
+      mousemove:   'move',
+      touchmove:   'move',
+      pointermove: 'move',
+
+      mouseup:   'end',
+      touchend:  'end',
+      pointerup: 'end',
+  }),
+  /* normalizeEvent*/
+
+  /**
+   * Determines if the current and previous coordinates are within or
+   * up to a certain tolerance.
+   * @param {Number} currentX - Current event's x coordinate
+   * @param {Number} currentY - Current event's y coordinate
+   * @param {Number} previousX - Previous event's x coordinate
+   * @param {Number} previousY - Previous event's y coordinate
+   * @param {Number} tolerance - The tolerance in pixel value.
+   * @return {boolean} - true if the current coordinates are
+   * within the tolerance, false otherwise
+   */
+  isWithin(currentX, currentY, previousX, previousY, tolerance) {
+    return ((Math.abs(currentY - previousY) &lt;= tolerance) &amp;&amp;
+    (Math.abs(currentX - previousX) &lt;= tolerance));
+  },
+  /* isWithin*/
+
+  /**
+   * Calculates the distance between two points.
+   * @param {Number} x0
+   * @param {Number} x1
+   * @param {Number} y0
+   * @param {Number} y1
+   * @return {number} The numerical value between two points
+   */
+  distanceBetweenTwoPoints(x0, x1, y0, y1) {
+    return Math.hypot(x1 - x0, y1 - y0);
+  },
+
+  /**
+   * Calculates the midpoint coordinates between two points.
+   * @param {Number} x0
+   * @param {Number} x1
+   * @param {Number} y0
+   * @param {Number} y1
+   * @return {Object} The coordinates of the midpoint.
+   */
+  getMidpoint(x0, x1, y0, y1) {
+    return {
+      x: ((x0 + x1) / 2),
+      y: ((y0 + y1) / 2),
+    };
+  },
+
+  /**
+   * Calculates the angle between the projection and an origin point.
+   *   |                (projectionX,projectionY)
+   *   |             /°
+   *   |          /
+   *   |       /
+   *   |    / θ
+   *   | /__________
+   *   ° (originX, originY)
+   * @param {number} originX
+   * @param {number} originY
+   * @param {number} projectionX
+   * @param {number} projectionY
+   * @return {number} - Radians along the unit circle where the projection lies
+   */
+  getAngle(originX, originY, projectionX, projectionY) {
+    return Math.atan2(projectionY - originY, projectionX - originX);
+  },
+
+  /**
+   * Calculates the angular distance in radians between two angles along the
+   * unit circle
+   * @param {number} start - The starting point in radians
+   * @param {number} end - The ending point in radians
+   * @return {number} The number of radians between the starting point and
+   * ending point.
+   */
+  getAngularDistance(start, end) {
+    return end - start;
+  },
+
+  /**
+   * Calculates the velocity of pixel/milliseconds between two points
+   * @param {Number} startX
+   * @param {Number} startY
+   * @param {Number} startTime
+   * @param {Number} endX
+   * @param {Number} endY
+   * @param {Number} endTime
+   * @return {Number} velocity of px/time
+   */
+  getVelocity(startX, startY, startTime, endX, endY, endTime) {
+    let distance = this.distanceBetweenTwoPoints(startX, endX, startY, endY);
+    return (distance / (endTime - startTime));
+  },
+
+  /**
+   * Returns the farthest right input
+   * @param {Array} inputs
+   * @return {Object}
+   */
+  getRightMostInput(inputs) {
+    let rightMost = null;
+    let distance = Number.MIN_VALUE;
+    inputs.forEach((input) => {
+      if (input.initial.x > distance) {
+        rightMost = input;
+      }
+    });
+    return rightMost;
+  },
+
+  /**
+   * Determines is the value is an integer and not a floating point
+   * @param {Mixed} value
+   * @return {boolean}
+   */
+  isInteger(value) {
+    return (typeof value === 'number') &amp;&amp; (value % 1 === 0);
+  },
+
+  /**
+   * Determines if the x,y position of the input is within then target.
+   * @param {Number} x -clientX
+   * @param {Number} y -clientY
+   * @param {Element} target
+   * @return {Boolean}
+   */
+  isInside(x, y, target) {
+    const rect = target.getBoundingClientRect();
+    return ((x > rect.left &amp;&amp; x &lt; rect.left + rect.width) &amp;&amp;
+    (y > rect.top &amp;&amp; y &lt; rect.top + rect.height));
+  },
+  /**
+   * Polyfill for event.propagationPath
+   * @param {Event} event
+   * @return {Array}
+   */
+  getPropagationPath(event) {
+    if (event.path) {
+      return event.path;
+    } else {
+      let path = [];
+      let node = event.target;
+      while (node != document) {
+        path.push(node);
+        node = node.parentNode;
+      }
+
+      return path;
+    }
+  },
+
+  /**
+   * Retrieve the index inside the path array
+   * @param {Array} path
+   * @param {Element} element
+   * @return {Element}
+   */
+  getPathIndex(path, element) {
+    let index = path.length;
+
+    path.forEach((obj, i) => {
+      if (obj === element) {
+        index = i;
+      }
+    });
+
+    return index;
+  },
+
+  setMSPreventDefault(element) {
+    element.style['-ms-content-zooming'] = 'none';
+    element.style['touch-action'] = 'none';
+  },
+
+  removeMSPreventDefault(element) {
+    element.style['-ms-content-zooming'] = '';
+    element.style['touch-action'] = '';
+  },
+
+  preventDefault(event) {
+    if (event.preventDefault) {
+      event.preventDefault();
+    } else {
+      event.returnValue = false;
+    }
+  }
+};
+
+export default util;
+</code></pre>
+        </article>
+    </section>
+
+
+
+
+</div>
+
+<nav>
+    <h2><a href="index.html">Home</a></h2><h3>Namespaces</h3><ul><li><a href="ZingTouch.html">ZingTouch</a></li><li><a href="util.html">util</a></li></ul><h3>Classes</h3><ul><li><a href="Binder.html">Binder</a></li><li><a href="Binding.html">Binding</a></li><li><a href="Distance.html">Distance</a></li><li><a href="Gesture.html">Gesture</a></li><li><a href="Input.html">Input</a></li><li><a href="Pan.html">Pan</a></li><li><a href="Region.html">Region</a></li><li><a href="Rotate.html">Rotate</a></li><li><a href="State.html">State</a></li><li><a href="Swipe.html">Swipe</a></li><li><a href="Tap.html">Tap</a></li><li><a href="ZingEvent.html">ZingEvent</a></li></ul><h3>Global</h3><ul><li><a href="global.html#arbiter">arbiter</a></li><li><a href="global.html#dispatcher">dispatcher</a></li><li><a href="global.html#emitEvent">emitEvent</a></li><li><a href="global.html#findInputById">findInputById</a></li><li><a href="global.html#interpreter">interpreter</a></li></ul>
+</nav>
+
+<br class="clear">
+
+<footer>
+    Documentation generated by <a href="https://github.com/jsdoc/jsdoc">JSDoc 4.0.5</a> on Wed Dec 16 2026 00:57:49 GMT+0000 (Coordinated Universal Time)
+</footer>
+
+<script> prettyPrint(); </script>
+<script src="scripts/linenumber.js"> </script>
+</body>
+</html>

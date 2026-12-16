@@ -1,0 +1,269 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <title>JSDoc: Source: core/classes/Region.js</title>
+
+    <script src="scripts/prettify/prettify.js"> </script>
+    <script src="scripts/prettify/lang-css.js"> </script>
+    <!--[if lt IE 9]>
+      <script src="//html5shiv.googlecode.com/svn/trunk/html5.js"></script>
+    <![endif]-->
+    <link type="text/css" rel="stylesheet" href="styles/prettify-tomorrow.css">
+    <link type="text/css" rel="stylesheet" href="styles/jsdoc-default.css">
+</head>
+
+<body>
+
+<div id="main">
+
+    <h1 class="page-title">Source: core/classes/Region.js</h1>
+
+    
+
+
+
+    
+    <section>
+        <article>
+            <pre class="prettyprint source linenums"><code>/**
+ * @file Region.js
+ */
+
+import Binder from './Binder.js';
+import Gesture from './../../gestures/Gesture.js';
+import arbiter from './../arbiter.js';
+import State from './State.js';
+
+/**
+ * Allows the user to specify a region to capture all events to feed ZingTouch
+ * into. This can be as narrow as the element itself, or as big as the document
+ * itself. The more specific an area, the better performant the overall
+ * application will perform. Contains API methods to bind/unbind specific
+ * elements to corresponding gestures. Also contains the ability to
+ * register/unregister new gestures.
+ * @class Region
+ */
+class Region {
+
+  /**
+   * Constructor function for the Region class.
+   * @param {Element} element - The element to capture all
+   *  window events in that region to feed into ZingTouch.
+   * @param {boolean} [capture=false] - Whether the region listens for
+   *  captures or bubbles.
+   * @param {boolean} [preventDefault=true] - Whether the default browser
+   *  functionality should be disabled;
+   * @param {Number} id - The id of the region, assigned by the ZingTouch object
+   */
+  constructor(element, capture, preventDefault, id) {
+    /**
+     * The identifier for the Region. This is assigned by the ZingTouch object
+     * and is used to hash gesture id for uniqueness.
+     * @type {Number}
+     */
+    this.id = id;
+
+    /**
+     * The element being bound to.
+     * @type {Element}
+     */
+    this.element = element;
+
+    /**
+     * Whether the region listens for captures or bubbles.
+     * @type {boolean}
+     */
+    this.capture = (typeof capture !== 'undefined') ? capture : false;
+
+    /**
+     * Boolean to disable browser functionality such as scrolling and zooming
+     * over the region
+     * @type {boolean}
+     */
+    this.preventDefault = (typeof preventDefault !== 'undefined') ?
+      preventDefault : true;
+
+    /**
+     * The internal state object for a Region.
+     * Keeps track of registered gestures, inputs, and events.
+     * @type {State}
+     */
+    this.state = new State(id);
+
+    let eventNames = [];
+    if (window.PointerEvent &amp;&amp; !window.TouchEvent) {
+      eventNames = [
+        'pointerdown',
+        'pointermove',
+        'pointerup',
+      ];
+    } else {
+      eventNames = [
+        'mousedown',
+        'mousemove',
+        'mouseup',
+        'touchstart',
+        'touchmove',
+        'touchend',
+      ];
+    }
+
+    // Bind detected browser events to the region element.
+    eventNames.forEach((name) => {
+      element.addEventListener(name, (e) => {
+        arbiter(e, this);
+      }, this.capture);
+    });
+  }
+
+  /**
+   * Bind an element to a registered/unregistered gesture with
+   * multiple function signatures.
+   * @example
+   * bind(element) - chainable
+   * @example
+   * bind(element, gesture, handler, [capture])
+   * @param {Element} element - The element object.
+   * @param {String|Object} [gesture] - Gesture key, or a Gesture object.
+   * @param {Function} [handler] - The function to execute when an event is
+   *  emitted.
+   * @param {Boolean} [capture] - capture/bubble
+   * @param {Boolean} [bindOnce = false] - Option to bind once and
+   *  only emit the event once.
+   * @return {Object} - a chainable object that has the same function as bind.
+   */
+  bind(element, gesture, handler, capture, bindOnce) {
+    if (!element || (element &amp;&amp; !element.tagName)) {
+      throw 'Bind must contain an element';
+    }
+
+    bindOnce = (typeof bindOnce !== 'undefined') ? bindOnce : false;
+    if (!gesture) {
+      return new Binder(element, bindOnce, this.state);
+    } else {
+      this.state.addBinding(element, gesture, handler, capture, bindOnce);
+    }
+  }
+
+  /**
+   * Bind an element and sets up actions to remove the binding once
+   * it has been emitted for the first time.
+   * 1. bind(element) - chainable
+   * 2. bind(element, gesture, handler, [capture])
+   * @param {Element} element - The element object.
+   * @param {String|Object} gesture - Gesture key, or a Gesture object.
+   * @param {Function} handler - The function to execute when an
+   *  event is emitted.
+   * @param {Boolean} capture - capture/bubble
+   * @return {Object} - a chainable object that has the same function as bind.
+   */
+  bindOnce(element, gesture, handler, capture) {
+    this.bind(element, gesture, handler, capture, true);
+  }
+
+  /**
+   * Unbinds an element from either the specified gesture
+   *  or all if no element is specified.
+   * @param {Element} element -The element to remove.
+   * @param {String | Object} [gesture] - A String representing the gesture,
+   *   or the actual object being used.
+   * @return {Array} - An array of Bindings that were unbound to the element;
+   */
+  unbind(element, gesture) {
+    let bindings = this.state.retrieveBindingsByElement(element);
+    let unbound = [];
+
+    bindings.forEach((binding) => {
+      if (gesture) {
+        if (typeof gesture === 'string' &amp;&amp;
+          this.state.registeredGestures[gesture]) {
+          let registeredGesture = this.state.registeredGestures[gesture];
+          if (registeredGesture.id === binding.gesture.id) {
+            element.removeEventListener(
+              binding.gesture.getId(),
+              binding.handler, binding.capture);
+            unbound.push(binding);
+          }
+        }
+      } else {
+        element.removeEventListener(
+          binding.gesture.getId(),
+          binding.handler,
+          binding.capture);
+        unbound.push(binding);
+      }
+    });
+
+    return unbound;
+  }
+
+  /* unbind*/
+
+  /**
+   * Registers a new gesture with an assigned key
+   * @param {String} key - The key used to register an element to that gesture
+   * @param {Gesture} gesture - A gesture object
+   */
+  register(key, gesture) {
+    if (typeof key !== 'string') {
+      throw new Error('Parameter key is an invalid string');
+    }
+
+    if (!gesture instanceof Gesture) {
+      throw new Error('Parameter gesture is an invalid Gesture object');
+    }
+
+    gesture.setType(key);
+    this.state.registerGesture(gesture, key);
+  }
+
+  /* register*/
+
+  /**
+   * Un-registers a gesture from the Region's state such that
+   * it is no longer emittable.
+   * Unbinds all events that were registered with the type.
+   * @param {String|Object} key - Gesture key that was used to
+   *  register the object
+   * @return {Object} - The Gesture object that was unregistered
+   *  or null if it could not be found.
+   */
+  unregister(key) {
+    this.state.bindings.forEach((binding) => {
+      if (binding.gesture.getType() === key) {
+        binding.element.removeEventListener(binding.gesture.getId(),
+          binding.handler, binding.capture);
+      }
+    });
+
+    let registeredGesture = this.state.registeredGestures[key];
+    delete this.state.registeredGestures[key];
+    return registeredGesture;
+  }
+}
+
+export default Region;
+</code></pre>
+        </article>
+    </section>
+
+
+
+
+</div>
+
+<nav>
+    <h2><a href="index.html">Home</a></h2><h3>Namespaces</h3><ul><li><a href="ZingTouch.html">ZingTouch</a></li><li><a href="util.html">util</a></li></ul><h3>Classes</h3><ul><li><a href="Binder.html">Binder</a></li><li><a href="Binding.html">Binding</a></li><li><a href="Distance.html">Distance</a></li><li><a href="Gesture.html">Gesture</a></li><li><a href="Input.html">Input</a></li><li><a href="Pan.html">Pan</a></li><li><a href="Region.html">Region</a></li><li><a href="Rotate.html">Rotate</a></li><li><a href="State.html">State</a></li><li><a href="Swipe.html">Swipe</a></li><li><a href="Tap.html">Tap</a></li><li><a href="ZingEvent.html">ZingEvent</a></li></ul><h3>Global</h3><ul><li><a href="global.html#arbiter">arbiter</a></li><li><a href="global.html#dispatcher">dispatcher</a></li><li><a href="global.html#emitEvent">emitEvent</a></li><li><a href="global.html#findInputById">findInputById</a></li><li><a href="global.html#interpreter">interpreter</a></li></ul>
+</nav>
+
+<br class="clear">
+
+<footer>
+    Documentation generated by <a href="https://github.com/jsdoc/jsdoc">JSDoc 4.0.5</a> on Wed Dec 16 2026 00:57:49 GMT+0000 (Coordinated Universal Time)
+</footer>
+
+<script> prettyPrint(); </script>
+<script src="scripts/linenumber.js"> </script>
+</body>
+</html>

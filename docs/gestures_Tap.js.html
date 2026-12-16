@@ -1,0 +1,242 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <title>JSDoc: Source: gestures/Tap.js</title>
+
+    <script src="scripts/prettify/prettify.js"> </script>
+    <script src="scripts/prettify/lang-css.js"> </script>
+    <!--[if lt IE 9]>
+      <script src="//html5shiv.googlecode.com/svn/trunk/html5.js"></script>
+    <![endif]-->
+    <link type="text/css" rel="stylesheet" href="styles/prettify-tomorrow.css">
+    <link type="text/css" rel="stylesheet" href="styles/jsdoc-default.css">
+</head>
+
+<body>
+
+<div id="main">
+
+    <h1 class="page-title">Source: gestures/Tap.js</h1>
+
+    
+
+
+
+    
+    <section>
+        <article>
+            <pre class="prettyprint source linenums"><code>/**
+ * @file Tap.js
+ * Contains the Tap class
+ */
+
+import Gesture from './Gesture.js';
+import util from './../core/util.js';
+
+const DEFAULT_MIN_DELAY_MS = 0;
+const DEFAULT_MAX_DELAY_MS = 300;
+const DEFAULT_INPUTS = 1;
+const DEFAULT_MOVE_PX_TOLERANCE = 10;
+
+/**
+ * A Tap is defined as a touchstart to touchend event in quick succession.
+ * @class Tap
+ */
+class Tap extends Gesture {
+  /**
+   * Constructor function for the Tap class.
+   * @param {Object} [options] - The options object.
+   * @param {Number} [options.minDelay=0] - The minimum delay between a
+   * touchstart and touchend can be configured in milliseconds.
+   * @param {Number} [options.maxDelay=300] - The maximum delay between a
+   * touchstart and touchend can be configured in milliseconds.
+   * @param {Number} [options.numInputs=1] - Number of inputs for Tap gesture.
+   * @param {Number} [options.tolerance=10] - The tolerance in pixels
+   *  a user can move.
+   * @param {Function} [options.onStart] - The on start callback
+   * @param {Function} [options.onMove] - The on move callback
+   * @param {Function} [options.onEnd] - The on end callback
+   */
+  constructor(options) {
+    super();
+
+    /**
+     * The type of the Gesture.
+     * @type {String}
+     */
+    this.type = 'tap';
+
+    /**
+     * The minimum amount between a touchstart and a touchend can be configured
+     * in milliseconds. The minimum delay starts to count down when the expected
+     * number of inputs are on the screen, and ends when ALL inputs are off the
+     * screen.
+     * @type {Number}
+     */
+    this.minDelay = (options &amp;&amp; options.minDelay) ?
+      options.minDelay : DEFAULT_MIN_DELAY_MS;
+
+    /**
+     * The maximum delay between a touchstart and touchend can be configured in
+     * milliseconds. The maximum delay starts to count down when the expected
+     * number of inputs are on the screen, and ends when ALL inputs are off the
+     * screen.
+     * @type {Number}
+     */
+    this.maxDelay = (options &amp;&amp; options.maxDelay) ?
+      options.maxDelay : DEFAULT_MAX_DELAY_MS;
+
+    /**
+     * The number of inputs to trigger a Tap can be variable,
+     * and the maximum number being a factor of the browser.
+     * @type {Number}
+     */
+    this.numInputs = (options &amp;&amp; options.numInputs) ?
+      options.numInputs : DEFAULT_INPUTS;
+
+    /**
+     * A move tolerance in pixels allows some slop between a user's start to end
+     * events. This allows the Tap gesture to be triggered more easily.
+     * @type {number}
+     */
+    this.tolerance = (options &amp;&amp; options.tolerance) ?
+      options.tolerance : DEFAULT_MOVE_PX_TOLERANCE;
+
+    /**
+     * The on end callback
+     */
+    if (options &amp;&amp; options.onEnd &amp;&amp; typeof options.onEnd === 'function') {
+      this.onEnd = options.onEnd
+    }
+  }
+
+  /* constructor*/
+
+  /**
+   * Event hook for the start of a gesture. Keeps track of when the inputs
+   * trigger the start event.
+   * @param {Array} inputs - The array of Inputs on the screen.
+   * @return {null} - Tap does not trigger on a start event.
+   */
+  start(inputs) {
+    if (inputs.length === this.numInputs) {
+      inputs.forEach((input) => {
+        let progress = input.getGestureProgress(this.getId());
+        progress.start = new Date().getTime();
+      });
+    }
+    return null;
+  }
+
+  /* start*/
+
+  /**
+   * Event hook for the move of a gesture. The Tap event reaches here if the
+   * user starts to move their input before an 'end' event is reached.
+   * @param {Array} inputs - The array of Inputs on the screen.
+   * @param {Object} state - The state object of the current region.
+   * @param {Element} element - The element associated to the binding.
+   * @return {null} - Tap does not trigger on a move event.
+   */
+  move(inputs, state, element) {
+    for (let i = 0; i &lt; inputs.length; i++) {
+      if (inputs[i].getCurrentEventType() === 'move') {
+        let current = inputs[i].current;
+        let previous = inputs[i].previous;
+        if (!util.isWithin(
+            current.x,
+            current.y,
+            previous.x,
+            previous.y,
+            this.tolerance)) {
+          let type = this.type;
+          inputs.forEach(function(input) {
+            input.resetProgress(type);
+          });
+
+          return null;
+        }
+      }
+    }
+    return null;
+  }
+
+  /* move*/
+
+  /**
+   * Event hook for the end of a gesture.
+   * Determines if this the tap event can be fired if the delay and tolerance
+   * constraints are met. Also waits for all of the inputs to be off the screen
+   * before determining if the gesture is triggered.
+   * @param {Array} inputs - The array of Inputs on the screen.
+   * @return {null|Object} - null if the gesture is not to be emitted,
+   * Object with information otherwise. Returns the interval time between start
+   * and end events.
+   */
+  end(inputs) {
+    if (inputs.length !== this.numInputs) {
+      return null;
+    }
+    let startTime = Number.MAX_VALUE;
+    for (let i = 0; i &lt; inputs.length; i++) {
+      if (inputs[i].getCurrentEventType() !== 'end') {
+        return null;
+      }
+
+      let progress = inputs[i].getGestureProgress(this.getId());
+      if (!progress.start) {
+        return null;
+      }
+
+      // Find the most recent input's startTime
+      if (progress.start &lt; startTime) {
+        startTime = progress.start;
+      }
+    }
+
+    let interval = new Date().getTime() - startTime;
+    if ((this.minDelay &lt;= interval) &amp;&amp; (this.maxDelay >= interval)) {
+
+      const timing = { interval }
+      if(this.onEnd) {
+        this.onEnd(inputs, timing);
+      }
+      return timing;
+    } else {
+      let type = this.type;
+      inputs.forEach(function(input) {
+        input.resetProgress(type);
+      });
+
+      return null;
+    }
+  }
+
+  /* end*/
+}
+
+export default Tap;
+</code></pre>
+        </article>
+    </section>
+
+
+
+
+</div>
+
+<nav>
+    <h2><a href="index.html">Home</a></h2><h3>Namespaces</h3><ul><li><a href="ZingTouch.html">ZingTouch</a></li><li><a href="util.html">util</a></li></ul><h3>Classes</h3><ul><li><a href="Binder.html">Binder</a></li><li><a href="Binding.html">Binding</a></li><li><a href="Distance.html">Distance</a></li><li><a href="Gesture.html">Gesture</a></li><li><a href="Input.html">Input</a></li><li><a href="Pan.html">Pan</a></li><li><a href="Region.html">Region</a></li><li><a href="Rotate.html">Rotate</a></li><li><a href="State.html">State</a></li><li><a href="Swipe.html">Swipe</a></li><li><a href="Tap.html">Tap</a></li><li><a href="ZingEvent.html">ZingEvent</a></li></ul><h3>Global</h3><ul><li><a href="global.html#arbiter">arbiter</a></li><li><a href="global.html#dispatcher">dispatcher</a></li><li><a href="global.html#emitEvent">emitEvent</a></li><li><a href="global.html#findInputById">findInputById</a></li><li><a href="global.html#interpreter">interpreter</a></li></ul>
+</nav>
+
+<br class="clear">
+
+<footer>
+    Documentation generated by <a href="https://github.com/jsdoc/jsdoc">JSDoc 4.0.5</a> on Wed Dec 16 2026 00:57:49 GMT+0000 (Coordinated Universal Time)
+</footer>
+
+<script> prettyPrint(); </script>
+<script src="scripts/linenumber.js"> </script>
+</body>
+</html>

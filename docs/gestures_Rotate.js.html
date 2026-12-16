@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <title>JSDoc: Source: gestures/Rotate.js</title>
+
+    <script src="scripts/prettify/prettify.js"> </script>
+    <script src="scripts/prettify/lang-css.js"> </script>
+    <!--[if lt IE 9]>
+      <script src="//html5shiv.googlecode.com/svn/trunk/html5.js"></script>
+    <![endif]-->
+    <link type="text/css" rel="stylesheet" href="styles/prettify-tomorrow.css">
+    <link type="text/css" rel="stylesheet" href="styles/jsdoc-default.css">
+</head>
+
+<body>
+
+<div id="main">
+
+    <h1 class="page-title">Source: gestures/Rotate.js</h1>
+
+    
+
+
+
+    
+    <section>
+        <article>
+            <pre class="prettyprint source linenums"><code>/**
+ * @file Rotate.js
+ * Contains the Rotate class
+ */
+
+import Gesture from './Gesture.js';
+import util from './../core/util.js';
+
+const DEFAULT_INPUTS = 2;
+
+/**
+ * A Rotate is defined as two inputs moving about a circle,
+ * maintaining a relatively equal radius.
+ * @class Rotate
+ */
+class Rotate extends Gesture {
+  /**
+   * Constructor function for the Rotate class.
+   */
+  constructor(options = {}) {
+    super();
+
+    /**
+     * The type of the Gesture.
+     * @type {String}
+     */
+    this.type = 'rotate';
+
+    /**
+     * The number of touches required to emit Rotate events.
+     * @type {Number}
+     */
+    this.numInputs = options.numInputs || DEFAULT_INPUTS;
+
+    /**
+     * The on move callback
+     */
+    if (options &amp;&amp; options.onMove &amp;&amp; typeof options.onMove === 'function') {
+      this.onMove = options.onMove
+    }
+  }
+
+  /**
+   * move() - Event hook for the move of a gesture. Obtains the midpoint of two
+   * the two inputs and calculates the projection of the right most input along
+   * a unit circle to obtain an angle. This angle is compared to the previously
+   * calculated angle to output the change of distance, and is compared to the
+   * initial angle to output the distance from the initial angle to the current
+   * angle.
+   * @param {Array} inputs - The array of Inputs on the screen
+   * @param {Object} state - The state object of the current listener.
+   * @param {Element} element - The element associated to the binding.
+   * @return {null} - null if this event did not occur
+   * @return {Object} obj.angle - The current angle along the unit circle
+   * @return {Object} obj.distanceFromOrigin - The angular distance travelled
+   * from the initial right most point.
+   * @return {Object} obj.distanceFromLast - The change of angle between the
+   * last position and the current position.
+   */
+  move(inputs, state, element) {
+    const numActiveInputs = state.numActiveInputs();
+    if (this.numInputs !== numActiveInputs) return null;
+
+    let currentPivot, initialPivot;
+    let input;
+    if (numActiveInputs === 1) {
+      const bRect = element.getBoundingClientRect();
+      currentPivot = {
+        x: bRect.left + bRect.width / 2,
+        y: bRect.top + bRect.height / 2,
+      };
+      initialPivot = currentPivot;
+      input = inputs[0];
+    } else {
+      currentPivot = util.getMidpoint(
+        inputs[0].current.x,
+        inputs[1].current.x,
+        inputs[0].current.y,
+        inputs[1].current.y);
+      input = util.getRightMostInput(inputs);
+    }
+
+    // Translate the current pivot point.
+    const currentAngle = util.getAngle(
+      currentPivot.x,
+      currentPivot.y,
+      input.current.x,
+      input.current.y);
+
+    const progress = input.getGestureProgress(this.getId());
+    if (!progress.initialAngle) {
+      progress.initialAngle = progress.previousAngle = currentAngle;
+      progress.distance = progress.change = 0;
+    } else {
+      progress.change = util.getAngularDistance(
+        progress.previousAngle,
+        currentAngle);
+      progress.distance = progress.distance + progress.change;
+    }
+
+    progress.previousAngle = currentAngle;
+    const rotate = {
+      angle: currentAngle,
+      distanceFromOrigin: progress.distance,
+      distanceFromLast: progress.change,
+    };
+    if(this.onMove) {
+      this.onMove(inputs, state, element, rotate);
+    }
+    return rotate;
+  }
+
+  /* move*/
+}
+
+export default Rotate;
+</code></pre>
+        </article>
+    </section>
+
+
+
+
+</div>
+
+<nav>
+    <h2><a href="index.html">Home</a></h2><h3>Namespaces</h3><ul><li><a href="ZingTouch.html">ZingTouch</a></li><li><a href="util.html">util</a></li></ul><h3>Classes</h3><ul><li><a href="Binder.html">Binder</a></li><li><a href="Binding.html">Binding</a></li><li><a href="Distance.html">Distance</a></li><li><a href="Gesture.html">Gesture</a></li><li><a href="Input.html">Input</a></li><li><a href="Pan.html">Pan</a></li><li><a href="Region.html">Region</a></li><li><a href="Rotate.html">Rotate</a></li><li><a href="State.html">State</a></li><li><a href="Swipe.html">Swipe</a></li><li><a href="Tap.html">Tap</a></li><li><a href="ZingEvent.html">ZingEvent</a></li></ul><h3>Global</h3><ul><li><a href="global.html#arbiter">arbiter</a></li><li><a href="global.html#dispatcher">dispatcher</a></li><li><a href="global.html#emitEvent">emitEvent</a></li><li><a href="global.html#findInputById">findInputById</a></li><li><a href="global.html#interpreter">interpreter</a></li></ul>
+</nav>
+
+<br class="clear">
+
+<footer>
+    Documentation generated by <a href="https://github.com/jsdoc/jsdoc">JSDoc 4.0.5</a> on Wed Dec 16 2026 00:57:49 GMT+0000 (Coordinated Universal Time)
+</footer>
+
+<script> prettyPrint(); </script>
+<script src="scripts/linenumber.js"> </script>
+</body>
+</html>

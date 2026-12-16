@@ -1,0 +1,249 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <title>JSDoc: Source: gestures/Pan.js</title>
+
+    <script src="scripts/prettify/prettify.js"> </script>
+    <script src="scripts/prettify/lang-css.js"> </script>
+    <!--[if lt IE 9]>
+      <script src="//html5shiv.googlecode.com/svn/trunk/html5.js"></script>
+    <![endif]-->
+    <link type="text/css" rel="stylesheet" href="styles/prettify-tomorrow.css">
+    <link type="text/css" rel="stylesheet" href="styles/jsdoc-default.css">
+</head>
+
+<body>
+
+<div id="main">
+
+    <h1 class="page-title">Source: gestures/Pan.js</h1>
+
+    
+
+
+
+    
+    <section>
+        <article>
+            <pre class="prettyprint source linenums"><code>/**
+ * @file Pan.js
+ * Contains the Pan class
+ */
+
+import Gesture from './Gesture.js';
+import util from './../core/util.js';
+
+const DEFAULT_INPUTS = 1;
+const DEFAULT_MIN_THRESHOLD = 1;
+
+/**
+ * A Pan is defined as a normal movement in any direction on a screen.
+ * Pan gestures do not track start events and can interact with distance gestures
+ * @class Pan
+ */
+class Pan extends Gesture {
+  /**
+   * Constructor function for the Pan class.
+   * @param {Object} [options] - The options object.
+   * @param {Number} [options.numInputs=1] - Number of inputs for the
+   *  Pan gesture.
+   * @param {Number} [options.threshold=1] - The minimum number of
+   * pixels the input has to move to trigger this gesture.
+   * @param {Function} [options.onStart] - The on start callback
+   * @param {Function} [options.onMove] - The on move callback
+   * @param {Function} [options.onEnd] - The on end callback
+   */
+  constructor(options) {
+    super();
+
+    /**
+     * The type of the Gesture.
+     * @type {String}
+     */
+    this.type = 'pan';
+
+    /**
+     * The number of inputs to trigger a Pan can be variable,
+     * and the maximum number being a factor of the browser.
+     * @type {Number}
+     */
+    this.numInputs = (options &amp;&amp; options.numInputs) ?
+      options.numInputs : DEFAULT_INPUTS;
+
+    /**
+     * The minimum amount in pixels the pan must move until it is fired.
+     * @type {Number}
+     */
+    this.threshold = (options &amp;&amp; options.threshold) ?
+      options.threshold : DEFAULT_MIN_THRESHOLD;
+
+    /**
+     * The on start callback
+     */
+    if (options &amp;&amp; options.onStart &amp;&amp; typeof options.onStart === 'function') {
+      this.onStart = options.onStart
+    }
+    /**
+     * The on move callback
+     */
+    if (options &amp;&amp; options.onMove &amp;&amp; typeof options.onMove === 'function') {
+      this.onMove = options.onMove
+    }
+    /**
+     * The on end callback
+     */
+    if (options &amp;&amp; options.onEnd &amp;&amp; typeof options.onEnd === 'function') {
+      this.onEnd = options.onEnd
+    }
+  }
+
+  /**
+   * Event hook for the start of a gesture. Marks each input as active,
+   * so it can invalidate any end events.
+   * @param {Array} inputs
+   */
+  start(inputs) {
+    inputs.forEach((input) => {
+      const progress = input.getGestureProgress(this.getId());
+      progress.active = true;
+      progress.lastEmitted = {
+        x: input.current.x,
+        y: input.current.y,
+      };
+    });
+    if(this.onStart) {
+      this.onStart(inputs);
+    }
+  }
+
+  /**
+   * move() - Event hook for the move of a gesture.
+   * Fired whenever the input length is met, and keeps a boolean flag that
+   * the gesture has fired at least once.
+   * @param {Array} inputs - The array of Inputs on the screen
+   * @param {Object} state - The state object of the current region.
+   * @param {Element} element - The element associated to the binding.
+   * @return {Object} - Returns the distance in pixels between the two inputs.
+   */
+  move(inputs, state, element) {
+    if (this.numInputs !== inputs.length) return null;
+
+    const output = {
+      data: [],
+    };
+
+    inputs.forEach( (input, index) => {
+      const progress = input.getGestureProgress(this.getId());
+      const distanceFromLastEmit = util.distanceBetweenTwoPoints(
+        progress.lastEmitted.x,
+        input.current.x,
+        progress.lastEmitted.y,
+        input.current.y
+      );
+      const reachedThreshold = distanceFromLastEmit >= this.threshold;
+      if (progress.active &amp;&amp; reachedThreshold) {
+        output.data[index] = packData( input, progress );
+        progress.lastEmitted.x = input.current.x;
+        progress.lastEmitted.y = input.current.y;
+      }
+    });
+
+    if(this.onMove) {
+      this.onMove(inputs, state, element, output);
+    }
+    return output;
+
+    function packData( input, progress ) {
+      const distanceFromOrigin = util.distanceBetweenTwoPoints(
+        input.initial.x,
+        input.current.x,
+        input.initial.y,
+        input.current.y
+      );
+      const currentDistance = util.distanceBetweenTwoPoints(
+        progress.lastEmitted.x,
+        input.current.x,
+        progress.lastEmitted.y,
+        input.current.y
+      );
+      const directionFromOrigin = util.getAngle(
+        input.initial.x,
+        input.initial.y,
+        input.current.x,
+        input.current.y
+      );
+      const currentDirection = util.getAngle(
+        progress.lastEmitted.x,
+        progress.lastEmitted.y,
+        input.current.x,
+        input.current.y
+      );
+      const change = {
+        x: input.current.x - progress.lastEmitted.x,
+        y: input.current.y - progress.lastEmitted.y,
+      };
+      const currentDegree = currentDirection * 180 / Math.PI
+      const degreeFromOrigin = directionFromOrigin * 180 / Math.PI
+      return {
+        distanceFromOrigin,
+        currentDistance,
+        directionFromOrigin,
+        currentDirection,
+        change,
+        degreeFromOrigin,
+        currentDegree
+      };
+    }
+  }
+
+  /* move*/
+
+  /**
+   * end() - Event hook for the end of a gesture. If the gesture has at least
+   * fired once, then it ends on the first end event such that any remaining
+   * inputs will not trigger the event until all inputs have reached the
+   * touchend event. Any touchend->touchstart events that occur before all
+   * inputs are fully off the screen should not fire.
+   * @param {Array} inputs - The array of Inputs on the screen
+   * @return {null} - null if the gesture is not to be emitted,
+   *  Object with information otherwise.
+   */
+  end(inputs) {
+    inputs.forEach((input) => {
+      const progress = input.getGestureProgress(this.getId());
+      progress.active = false;
+    });
+    if(this.onEnd) {
+      this.onEnd(inputs);
+    }
+    return null;
+  }
+
+  /* end*/
+}
+
+export default Pan;
+</code></pre>
+        </article>
+    </section>
+
+
+
+
+</div>
+
+<nav>
+    <h2><a href="index.html">Home</a></h2><h3>Namespaces</h3><ul><li><a href="ZingTouch.html">ZingTouch</a></li><li><a href="util.html">util</a></li></ul><h3>Classes</h3><ul><li><a href="Binder.html">Binder</a></li><li><a href="Binding.html">Binding</a></li><li><a href="Distance.html">Distance</a></li><li><a href="Gesture.html">Gesture</a></li><li><a href="Input.html">Input</a></li><li><a href="Pan.html">Pan</a></li><li><a href="Region.html">Region</a></li><li><a href="Rotate.html">Rotate</a></li><li><a href="State.html">State</a></li><li><a href="Swipe.html">Swipe</a></li><li><a href="Tap.html">Tap</a></li><li><a href="ZingEvent.html">ZingEvent</a></li></ul><h3>Global</h3><ul><li><a href="global.html#arbiter">arbiter</a></li><li><a href="global.html#dispatcher">dispatcher</a></li><li><a href="global.html#emitEvent">emitEvent</a></li><li><a href="global.html#findInputById">findInputById</a></li><li><a href="global.html#interpreter">interpreter</a></li></ul>
+</nav>
+
+<br class="clear">
+
+<footer>
+    Documentation generated by <a href="https://github.com/jsdoc/jsdoc">JSDoc 4.0.5</a> on Wed Dec 16 2026 00:57:49 GMT+0000 (Coordinated Universal Time)
+</footer>
+
+<script> prettyPrint(); </script>
+<script src="scripts/linenumber.js"> </script>
+</body>
+</html>
